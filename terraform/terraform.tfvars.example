@@ -1,0 +1,7 @@
+app_version   = "v2.0.0-beta.2"
+git_branch    = "dev2.0"
+build_engine  = "local" # 改 jenkins 则把 S3 交给 Jenkins 编译任务
+deploy        = true
+deploy_port   = 7700
+publish_nexus = true
+force_rebuild = false
