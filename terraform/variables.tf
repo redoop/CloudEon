@@ -102,8 +102,8 @@ variable "kind_api_port" {
 
 variable "kind_worker_count" {
   type        = number
-  default     = 3
-  description = "worker 节点数量（CloudEon 要求 >= 3）"
+  default     = 4
+  description = "worker 节点数量（CloudEon 要求 >= 3；S-K0 只扩容不缩容）"
 }
 
 variable "kind_node_password" {

@@ -6,32 +6,10 @@
 log "S-K2 节点 SSH 与网络互通"
 
 mapfile -t WORKERS < <(kind get nodes --name "$KIND_CLUSTER" 2>/dev/null | grep worker || true)
-[ "${#WORKERS[@]}" -eq "$KIND_WORKERS" ] || die "断言失败：worker 数量 ${#WORKERS[@]} != $KIND_WORKERS"
+[ "${#WORKERS[@]}" -ge "$KIND_WORKERS" ] || die "断言失败：worker 数量 ${#WORKERS[@]} < $KIND_WORKERS"
 
 for N in "${WORKERS[@]}"; do
-  if ! docker exec "$N" sh -c 'command -v sshd' >/dev/null 2>&1; then
-    log "  [安装] $N openssh-server"
-    docker exec "$N" sh -c '
-      printf "deb http://archive.debian.org/debian bullseye main\ndeb http://archive.debian.org/debian-security bullseye/updates main\n" > /etc/apt/sources.list
-      echo "Acquire::Check-Valid-Until \"false\";" > /etc/apt/apt.conf.d/99no-check
-      apt-get update -qq >/dev/null 2>&1
-      DEBIAN_FRONTEND=noninteractive apt-get install -y -qq openssh-server >/dev/null 2>&1
-    ' || true
-  else
-    log "  [skip] $N 已安装 sshd"
-  fi
-
-  docker exec "$N" sh -c "
-    sed -i 's/^#*PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config
-    grep -q '^PermitRootLogin yes' /etc/ssh/sshd_config || echo 'PermitRootLogin yes' >> /etc/ssh/sshd_config
-    echo '${KIND_NODE_SSH_USER}:${KIND_NODE_SSH_PASS}' | chpasswd
-    mkdir -p /run/sshd
-    pgrep -x sshd >/dev/null || /usr/sbin/sshd -p 22
-  " >/dev/null 2>&1
-
-  # 断言：22 端口在监听
-  docker exec "$N" sh -c "(ss -lnt 2>/dev/null || netstat -lnt 2>/dev/null) | grep -q ':22 '" \
-    || die "断言失败：$N sshd 未监听 22"
+  ensure_node_sshd "$N"
 done
 
 # CloudEon 容器接入 kind 网络（幂等）

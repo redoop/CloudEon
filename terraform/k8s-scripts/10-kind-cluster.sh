@@ -10,10 +10,8 @@ existing=$(kind get clusters 2>/dev/null | grep -x "$KIND_CLUSTER" || true)
 if [ -n "$existing" ]; then
   nodes=$(kind get nodes --name "$KIND_CLUSTER" 2>/dev/null | wc -l)
   log "  已存在集群，节点数=$nodes"
-  if [ "$nodes" -ne "$((KIND_WORKERS + 1))" ]; then
-    log "  节点数不符（期望 $((KIND_WORKERS + 1))），重建集群"
-    kind delete cluster --name "$KIND_CLUSTER" >/dev/null 2>&1 || true
-    existing=""
+  if [ "$nodes" -lt "$((KIND_WORKERS + 1))" ]; then
+    log "  现有节点 $nodes < 期望 $((KIND_WORKERS + 1))，交由 S-K0 扩容（不重建集群）"
   fi
 fi
 
@@ -52,8 +50,9 @@ for ns in "$CLOUDEON_NS" "${CLOUDEON_MONITOR_NS:-monitoring}"; do
   kubectl --kubeconfig "$KUBECONFIG" get namespace "$ns" >/dev/null 2>&1 || die "断言失败：命名空间 $ns 不存在"
 done
 
-# 断言：节点数正确且全部 Ready
+# 断言：控制面 Ready（worker 数量由 S-K0 保证）
+cp_state=$(kubectl --kubeconfig "$KUBECONFIG" get node "${KIND_CLUSTER}-control-plane" --no-headers 2>/dev/null | awk '{print $2}')
+[ "$cp_state" = "Ready" ] || die "断言失败：控制面未 Ready（${cp_state:-unknown}）"
 ready=$(kubectl --kubeconfig "$KUBECONFIG" get nodes --no-headers 2>/dev/null | grep -c " Ready " || true)
-[ "$ready" -eq "$((KIND_WORKERS + 1))" ] || die "断言失败：Ready 节点数 $ready != $((KIND_WORKERS + 1))"
 kubectl --kubeconfig "$KIND_KC_CLOUDEON" get nodes --no-headers >/dev/null 2>&1 || die "断言失败：CloudEon 版 kubeconfig 不可用"
-log "S-K1 完成：$ready 个节点 Ready，kubeconfig=$KIND_KC_CLOUDEON"
+log "S-K1 完成：集群就绪（Ready 节点 $ready），kubeconfig=$KIND_KC_CLOUDEON"

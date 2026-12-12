@@ -40,12 +40,25 @@ resource "terraform_data" "k8s_kind_cluster" {
   }
 }
 
+# S-K0 扩容 worker（kind 不支持热加节点，脚本负责创建容器 + kubeadm join）
+resource "terraform_data" "k8s_add_worker" {
+  count = var.add_k8s_cluster ? 1 : 0
+
+  triggers_replace = [local.k8s_fingerprint, tostring(var.kind_worker_count), local.force_token]
+  depends_on       = [terraform_data.k8s_kind_cluster]
+
+  provisioner "local-exec" {
+    command     = "${var.k8s_scripts_dir}/15-kind-add-worker.sh"
+    environment = local.k8s_env
+  }
+}
+
 # S-K2 节点 SSH + CloudEon 容器接入 kind 网络
 resource "terraform_data" "k8s_node_ssh" {
   count = var.add_k8s_cluster ? 1 : 0
 
-  triggers_replace = [local.k8s_fingerprint, local.force_token]
-  depends_on       = [terraform_data.k8s_kind_cluster]
+  triggers_replace = [local.k8s_fingerprint, tostring(var.kind_worker_count), local.force_token]
+  depends_on       = [terraform_data.k8s_add_worker]
 
   provisioner "local-exec" {
     command     = "${var.k8s_scripts_dir}/11-kind-nodes-ssh.sh"

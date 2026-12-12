@@ -9,12 +9,13 @@ KC="$KIND_KC_CLOUDEON"
 
 # 取 worker 的 k8s 内部 IP / 主机名
 mapfile -t ROWS < <(kubectl --kubeconfig "$KUBECONFIG" get nodes -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.addresses[?(@.type=="InternalIP")].address}{"\n"}{end}' | grep worker)
-[ "${#ROWS[@]}" -eq "$KIND_WORKERS" ] || die "断言失败：worker 行数 ${#ROWS[@]} != $KIND_WORKERS"
+[ "${#ROWS[@]}" -ge "$KIND_WORKERS" ] || die "断言失败：worker 行数 ${#ROWS[@]} < $KIND_WORKERS"
+EXPECT_BIND=${#ROWS[@]}
 
 CLOUDEON_URL="$CLOUDEON_URL" CLOUDEON_USER="$CLOUDEON_USER" CLOUDEON_PASS="$CLOUDEON_PASS" \
 CLOUDEON_CLUSTER_NAME="$CLOUDEON_CLUSTER_NAME" CLOUDEON_NS="$CLOUDEON_NS" \
 CLOUDEON_STACK_ID="$CLOUDEON_STACK_ID" KIND_NODE_SSH_USER="$KIND_NODE_SSH_USER" \
-KIND_NODE_SSH_PASS="$KIND_NODE_SSH_PASS" KIND_WORKERS="$KIND_WORKERS" KC="$KC" \
+KIND_NODE_SSH_PASS="$KIND_NODE_SSH_PASS" KIND_WORKERS="$EXPECT_BIND" KC="$KC" \
 python3 - "${ROWS[@]}" <<'PY'
 import json, os, sys, urllib.request
 

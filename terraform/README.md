@@ -80,7 +80,8 @@ terraform apply -auto-approve
 
 | 阶段 | 资源 | 脚本 | 断言 |
 |---|---|---|---|
-| K1 建集群 | `terraform_data.k8s_kind_cluster` | `k8s-scripts/10-kind-cluster.sh` | 1 控制面 + N worker 全部 Ready；CloudEon 版 kubeconfig 可用 |
+| K1 建集群 | `terraform_data.k8s_kind_cluster` | `k8s-scripts/10-kind-cluster.sh` | 控制面 Ready；CloudEon 版 kubeconfig 可用（不重建已有集群） |
+| K0 扩容 | `terraform_data.k8s_add_worker` | `k8s-scripts/15-kind-add-worker.sh` | worker 数 = `kind_worker_count`；新节点 Ready 且 ssd 就绪 |
 | K2 节点纳管 | `terraform_data.k8s_node_ssh` | `k8s-scripts/11-kind-nodes-ssh.sh` | 每个 worker 的 sshd 监听 22；CloudEon 容器可连通节点 22 |
 | K3 注册 | `terraform_data.k8s_register` | `k8s-scripts/12-cloudeon-register.sh` | CloudEon 中集群存在且绑定节点数 = worker 数 |
 | K4 监控归一 | `terraform_data.k8s_monitor_config` | `k8s-scripts/13-cloudeon-monitor-config.sh` | 集群 GLOBAL 的 `global.monitor.type` = 期望值（默认 NONE） |
@@ -88,6 +89,7 @@ terraform apply -auto-approve
 
 要点：
 
+- **扩 worker**：kind 不支持热加节点，K0 按 kind 节点规格创建容器后 `kubeadm join`。两个关键点：容器必须带独立 `/var` 卷（否则 containerd 跑在 overlay 上会报 `failed to mount rootfs component`）；同名节点重建后要删掉旧 sandbox pod 让控制器重建。
 - **K8S 版本必须 < 1.33**：CloudEon 内置 fabric8 解析不了 `/version` 里新增的 `emulationMajor`，默认用 `v1.29.0`。
 - kind API 用 `networking.apiServerAddress: 0.0.0.0` + 固定端口（默认 16443），否则只有 `127.0.0.1`，CloudEon 容器访问不到。
 - kind 证书不含宿主 IP，给 CloudEon 的 kubeconfig 用 `insecure-skip-tls-verify: true`。
