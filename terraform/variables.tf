@@ -68,3 +68,64 @@ variable "jenkins_job" {
   default     = "cloudeon-compile"
   description = "Jenkins 编译任务名（只跑 S1-S3，产物落 /opt/ci-cache/cloudeon/src）"
 }
+
+# ---------------- K8S 接入（kind 容器模拟） ----------------
+variable "add_k8s_cluster" {
+  type        = bool
+  default     = true
+  description = "是否创建 kind 模拟 K8S 集群并注册进 CloudEon"
+}
+
+variable "k8s_scripts_dir" {
+  type        = string
+  default     = "/opt/ci-cache/cloudeon/terraform/k8s-scripts"
+  description = "K8S 阶段脚本目录（与 S1-S8 脚本分开，避免影响应用流水线指纹）"
+}
+
+variable "kind_cluster_name" {
+  type        = string
+  default     = "cloudeon-k8s"
+  description = "kind 集群名"
+}
+
+variable "kind_k8s_image" {
+  type        = string
+  default     = "docker.m.daocloud.io/kindest/node:v1.29.0"
+  description = "kind 节点镜像；CloudEon 的 fabric8 客户端不支持 K8S >= 1.33（/version 新增 emulationMajor）"
+}
+
+variable "kind_api_port" {
+  type        = number
+  default     = 16443
+  description = "kind API Server 在宿主机的端口（绑定 0.0.0.0，供 CloudEon 容器访问）"
+}
+
+variable "kind_worker_count" {
+  type        = number
+  default     = 3
+  description = "worker 节点数量（CloudEon 要求 >= 3）"
+}
+
+variable "kind_node_password" {
+  type        = string
+  default     = "Kind@CloudEon2026"
+  description = "kind 节点 root 口令（CloudEon 节点绑定仅支持密码认证；仅用于容器化模拟集群，可用 -var 覆盖）"
+}
+
+variable "cloudeon_k8s_cluster_name" {
+  type        = string
+  default     = "cloudeon-k8s"
+  description = "在 CloudEon 中显示的集群名/编码"
+}
+
+variable "cloudeon_namespace" {
+  type        = string
+  default     = "cloudeon"
+  description = "CloudEon 使用的命名空间（会确保存在）"
+}
+
+variable "cloudeon_stack_id" {
+  type        = number
+  default     = 1
+  description = "CloudEon 框架 ID（1 = EDP-2.0.0）"
+}

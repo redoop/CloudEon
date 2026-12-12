@@ -13,6 +13,8 @@ terraform/
 ├── main.tf                # S1–S8 阶段资源（DAG）
 ├── outputs.tf             # 产物、镜像、服务地址、Nexus 坐标
 ├── terraform.tfvars.example
+├── k8s.tf                 # K8S 接入（kind 容器模拟 K8S → 注册 CloudEon → 绑定节点）
+├── k8s-scripts/           # K1–K3 阶段脚本（独立目录，不影响应用流水线指纹）
 ├── scripts/               # S1–S8 阶段脚本（与 Jenkins 共用同一套）
 │   ├── 00-env.sh
 │   ├── 01-sync-source.sh  # S1 取源码
@@ -71,3 +73,22 @@ terraform apply -auto-approve
 
 内容指纹 = sha256(阶段脚本 + maven-settings + 版本 + 分支)。
 第二次 `terraform apply` 必须输出 **No changes**；否则说明有输入每次都在变。
+
+---
+
+## K8S 接入（kind 容器模拟）
+
+| 阶段 | 资源 | 脚本 | 断言 |
+|---|---|---|---|
+| K1 建集群 | `terraform_data.k8s_kind_cluster` | `k8s-scripts/10-kind-cluster.sh` | 1 控制面 + N worker 全部 Ready；CloudEon 版 kubeconfig 可用 |
+| K2 节点纳管 | `terraform_data.k8s_node_ssh` | `k8s-scripts/11-kind-nodes-ssh.sh` | 每个 worker 的 sshd 监听 22；CloudEon 容器可连通节点 22 |
+| K3 注册 | `terraform_data.k8s_register` | `k8s-scripts/12-cloudeon-register.sh` | CloudEon 中集群存在且绑定节点数 = worker 数 |
+
+要点：
+
+- **K8S 版本必须 < 1.33**：CloudEon 内置 fabric8 解析不了 `/version` 里新增的 `emulationMajor`，默认用 `v1.29.0`。
+- kind API 用 `networking.apiServerAddress: 0.0.0.0` + 固定端口（默认 16443），否则只有 `127.0.0.1`，CloudEon 容器访问不到。
+- kind 证书不含宿主 IP，给 CloudEon 的 kubeconfig 用 `insecure-skip-tls-verify: true`。
+- kind 节点默认没有 sshd，K2 会安装并设置 root 口令（CloudEon 节点绑定只支持密码认证）。
+- K2 会把 CloudEon 容器接入 `kind` 网络；`scripts/05-deploy.sh` 也做了同样的兜底，容器重建后自动重连。
+- 关闭该能力：`-var add_k8s_cluster=false`。

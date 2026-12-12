@@ -23,6 +23,13 @@ docker run -d --name "$APP_NAME" --restart unless-stopped \
   -v "$RUNTIME_DIR"/log:/opt/cloudeon/log \
   "$IMAGE"
 
+# 若存在 kind 模拟 K8S 网络，把容器接入（否则 CloudEon 无法 SSH 到 kind 节点）
+if docker network inspect kind >/dev/null 2>&1; then
+  if ! docker inspect "$APP_NAME" --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' | grep -qw kind; then
+    docker network connect kind "$APP_NAME" 2>/dev/null && log "  已把容器接入 kind 网络" || true
+  fi
+fi
+
 for i in $(seq 1 60); do
   state=$(docker inspect -f '{{.State.Status}}' "$APP_NAME" 2>/dev/null || echo missing)
   [ "$state" = "running" ] || { docker logs --tail 80 "$APP_NAME" 2>&1; die "容器状态异常：$state"; }

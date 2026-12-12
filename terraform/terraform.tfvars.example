@@ -5,3 +5,11 @@ deploy        = true
 deploy_port   = 7700
 publish_nexus = true
 force_rebuild = false
+
+# ---- K8S 接入（kind 容器模拟 K8S）----
+add_k8s_cluster    = true
+kind_cluster_name  = "cloudeon-k8s"
+kind_k8s_image     = "docker.m.daocloud.io/kindest/node:v1.29.0"
+kind_api_port      = 16443
+kind_worker_count  = 3
+kind_node_password = "Kind@CloudEon2026"
