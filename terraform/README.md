@@ -25,7 +25,8 @@ terraform/
 │   ├── 05-deploy.sh       # S5/S6 部署 + 探活
 │   ├── 06-verify.sh       # S7 冒烟（链路探针）
 │   ├── 07-publish-nexus.sh# S8 发布（maven-releases + raw + 清单）
-│   └── maven-settings.xml # Nexus 优先、aliyun 兜底
+│   ├── maven-settings.xml # Nexus 优先、aliyun 兜底
+│   └── 20-backup-images.sh# 镜像备份：导出 tar.gz 并上传 Nexus raw（按需执行）
 └── jenkins/               # 对应 Jenkins Pipeline 定义（可选，供任务重建）
     ├── cloudeon-compile.groovy
     └── cloudeon-build-deploy.groovy
@@ -99,3 +100,22 @@ terraform apply -auto-approve
 - **monitoring 命名空间**：kube-prometheus-stack 的渲染清单里直接引用了 `monitoring` 命名空间下的 Secret，K1 会预先创建，否则会出现 `namespaces "monitoring" not found`。
 - **镜像 registry**：栈模板默认 `image.registry.proxy.k8s=k8s-gcr.libcuda.so` 已失效（EOF），且 `jkroepke/kube-webhook-certgen` 上游在 `ghcr.io`。K5 会把该配置改为 `registry.k8s.io`，并预拉 certgen/KSM 镜像后打上对应路径，命中节点本地镜像。
 - **监控方案**：`cloudeon_monitor_type` 默认 `NONE`。若保持默认的 `INTERNAL_HELM_KUBE_PROMETHEUS` 而集群未装 kube-prometheus-stack，服务初始化的「应用角色相关监控配置」任务会因缺 ServiceMonitor/PrometheusRule CRD 失败（ZooKeeper 首次初始化即卡在此处）。
+
+---
+
+## 镜像备份（按需）
+
+把 CloudEon 服务相关镜像归档到 Nexus raw：`raw/cloudeon/images/*.tar.gz`。
+
+```bash
+export NEXUS_USER=admin NEXUS_PASS=***
+/opt/ci-cache/cloudeon/terraform/scripts/20-backup-images.sh
+```
+
+实现要点：
+
+- **两条产线**：kind 预置镜像（`registry.k8s.io/*`、`docker.io/kindest/*`）从节点 `ctr images export`；
+  其余镜像因节点 containerd 开启 `discard_unpacked_layers`（层已被丢弃）改用 `skopeo` 从源仓库直接归档。
+- **源站选择**：`quay.io` 直连常卡住，自动切 `quay.m.daocloud.io`；单张镜像有 300s 超时保护，避免整批阻塞。
+- **幂等**：目标已存在且 >1MB 跳过；存在但过小（历史失败产物）先删除再补传。
+- 输出 `manifest-<时间戳>.json`，记录每张镜像的 Nexus 地址、大小与 sha256。
