@@ -83,6 +83,7 @@ terraform apply -auto-approve
 | K1 建集群 | `terraform_data.k8s_kind_cluster` | `k8s-scripts/10-kind-cluster.sh` | 1 控制面 + N worker 全部 Ready；CloudEon 版 kubeconfig 可用 |
 | K2 节点纳管 | `terraform_data.k8s_node_ssh` | `k8s-scripts/11-kind-nodes-ssh.sh` | 每个 worker 的 sshd 监听 22；CloudEon 容器可连通节点 22 |
 | K3 注册 | `terraform_data.k8s_register` | `k8s-scripts/12-cloudeon-register.sh` | CloudEon 中集群存在且绑定节点数 = worker 数 |
+| K4 监控归一 | `terraform_data.k8s_monitor_config` | `k8s-scripts/13-cloudeon-monitor-config.sh` | 集群 GLOBAL 的 `global.monitor.type` = 期望值（默认 NONE） |
 
 要点：
 
@@ -92,3 +93,4 @@ terraform apply -auto-approve
 - kind 节点默认没有 sshd，K2 会安装并设置 root 口令（CloudEon 节点绑定只支持密码认证）。
 - K2 会把 CloudEon 容器接入 `kind` 网络；`scripts/05-deploy.sh` 也做了同样的兜底，容器重建后自动重连。
 - 关闭该能力：`-var add_k8s_cluster=false`。
+- **监控方案**：`cloudeon_monitor_type` 默认 `NONE`。若保持默认的 `INTERNAL_HELM_KUBE_PROMETHEUS` 而集群未装 kube-prometheus-stack，服务初始化的「应用角色相关监控配置」任务会因缺 ServiceMonitor/PrometheusRule CRD 失败（ZooKeeper 首次初始化即卡在此处）。

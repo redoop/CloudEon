@@ -129,3 +129,14 @@ variable "cloudeon_stack_id" {
   default     = 1
   description = "CloudEon 框架 ID（1 = EDP-2.0.0）"
 }
+
+variable "cloudeon_monitor_type" {
+  type        = string
+  default     = "NONE"
+  description = "CloudEon 全局监控方案：NONE / INTERNAL_HELM_KUBE_PROMETHEUS / EXTERNAL_KUBE_PROMETHEUS（未装 kube-prometheus-stack 时用 NONE，否则监控配置任务会因缺 CRD 失败）"
+
+  validation {
+    condition     = contains(["NONE", "INTERNAL_HELM_KUBE_PROMETHEUS", "EXTERNAL_KUBE_PROMETHEUS"], var.cloudeon_monitor_type)
+    error_message = "cloudeon_monitor_type 取值非法"
+  }
+}

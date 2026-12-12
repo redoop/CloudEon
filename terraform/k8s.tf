@@ -64,3 +64,16 @@ resource "terraform_data" "k8s_register" {
     environment = local.k8s_env
   }
 }
+
+# S-K4 全局监控方案归一（避免缺 kube-prometheus CRD 时初始化失败）
+resource "terraform_data" "k8s_monitor_config" {
+  count = var.add_k8s_cluster ? 1 : 0
+
+  triggers_replace = [local.k8s_fingerprint, var.cloudeon_monitor_type, local.force_token]
+  depends_on       = [terraform_data.k8s_register]
+
+  provisioner "local-exec" {
+    command     = "${var.k8s_scripts_dir}/13-cloudeon-monitor-config.sh"
+    environment = merge(local.k8s_env, { CLOUDEON_MONITOR_TYPE = var.cloudeon_monitor_type })
+  }
+}
