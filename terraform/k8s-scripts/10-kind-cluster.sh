@@ -46,7 +46,11 @@ s = re.sub(r"\n\s*certificate-authority-data: \S+", "\n    insecure-skip-tls-ver
 open(dst, "w").write(s)
 PY
 
-kubectl --kubeconfig "$KUBECONFIG" create namespace "$CLOUDEON_NS" >/dev/null 2>&1 || true
+# CloudEon 业务命名空间 + 监控命名空间（kube-prometheus-stack 渲染清单里直接引用 monitoring）
+for ns in "$CLOUDEON_NS" "${CLOUDEON_MONITOR_NS:-monitoring}"; do
+  kubectl --kubeconfig "$KUBECONFIG" create namespace "$ns" >/dev/null 2>&1 || true
+  kubectl --kubeconfig "$KUBECONFIG" get namespace "$ns" >/dev/null 2>&1 || die "断言失败：命名空间 $ns 不存在"
+done
 
 # 断言：节点数正确且全部 Ready
 ready=$(kubectl --kubeconfig "$KUBECONFIG" get nodes --no-headers 2>/dev/null | grep -c " Ready " || true)

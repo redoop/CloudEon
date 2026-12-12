@@ -140,3 +140,27 @@ variable "cloudeon_monitor_type" {
     error_message = "cloudeon_monitor_type 取值非法"
   }
 }
+
+variable "cloudeon_monitor_namespace" {
+  type        = string
+  default     = "monitoring"
+  description = "kube-prometheus-stack 使用的命名空间（K1 会确保存在）"
+}
+
+variable "kps_image_registry" {
+  type        = string
+  default     = "registry.k8s.io"
+  description = "kube-prometheus-stack 的 image.registry.proxy.k8s 取值；模板默认 k8s-gcr.libcuda.so 已不可用"
+}
+
+variable "kps_certgen_repo" {
+  type        = string
+  default     = "jkroepke/kube-webhook-certgen:1.11.2"
+  description = "webhook certgen 镜像（上游在 ghcr.io，K5 会预拉到各 worker 并打上 kps_image_registry 路径）"
+}
+
+variable "kps_ksm_image" {
+  type        = string
+  default     = "registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.21.0"
+  description = "kube-state-metrics 镜像（chart 96.0.0 对应版本）"
+}

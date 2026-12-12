@@ -17,6 +17,7 @@ locals {
     CLOUDEON_CLUSTER_NAME = var.cloudeon_k8s_cluster_name
     CLOUDEON_NS           = var.cloudeon_namespace
     CLOUDEON_STACK_ID     = tostring(var.cloudeon_stack_id)
+    CLOUDEON_MONITOR_NS   = var.cloudeon_monitor_namespace
   }
 }
 
@@ -75,5 +76,23 @@ resource "terraform_data" "k8s_monitor_config" {
   provisioner "local-exec" {
     command     = "${var.k8s_scripts_dir}/13-cloudeon-monitor-config.sh"
     environment = merge(local.k8s_env, { CLOUDEON_MONITOR_TYPE = var.cloudeon_monitor_type })
+  }
+}
+
+# S-K5 监控前置：monitoring 命名空间 + 镜像预置 + kps 服务 registry 配置
+resource "terraform_data" "k8s_monitoring_prep" {
+  count = var.add_k8s_cluster ? 1 : 0
+
+  triggers_replace = [local.k8s_fingerprint, var.kps_image_registry, local.force_token]
+  depends_on       = [terraform_data.k8s_register]
+
+  provisioner "local-exec" {
+    command = "${var.k8s_scripts_dir}/14-monitoring-prep.sh"
+    environment = merge(local.k8s_env, {
+      CLOUDEON_MONITOR_NS = var.cloudeon_monitor_namespace
+      KPS_IMAGE_REGISTRY  = var.kps_image_registry
+      KPS_CERTGEN_REPO    = var.kps_certgen_repo
+      KPS_KSM_IMAGE       = var.kps_ksm_image
+    })
   }
 }
